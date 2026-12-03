@@ -264,6 +264,7 @@
     "CLASS": "Class",
     "NOT_MARKED": "Not Marked",
     "FUTURE_DATE_CANT_MARK": "Future date can't be marked",
+    "ATTENDANCE_SYNC_INFO": "Online (Zoom) session attendance syncs automatically after midnight. In-person session attendance appears as soon as you mark it.",
     "PERCENT_ATTENDANCE": "{{percent_students}}% Attendance",
     "PRESENT_STUDENTS": "({{present_students}}/{{total_students}} present)",
     "OVERVIEW": "Overview",
@@ -542,6 +543,8 @@
     "SELECT_SESSION": "Please select type of session",
     "MEETING_LINK_REQUIRED": "Please Enter Meeting Link!",
     "WEEKDAY_ERROR": "Please select at least one weekday for the recurring event.",
+    "WEEKDAY_SELECTION_INFO": "Select days if you want to schedule a session on a specific day. Do not select a day if you want to schedule sessions daily.",
+    "HELD_DAILY": "Held daily",
     "MULTIDAY_EVENT_ERROR": "Recurring events cannot span multiple days.",
     "EXTRA_SESSION_DATE_TIME_REQUIRED_ERROR": "Start and end times are required for extra sessions.",
     "PLANNED_SESSION_DATE_TIME_REQUIRED_ERROR": "Both start and end date/time are required for planned sessions.",
@@ -592,7 +595,8 @@
     "VIEW_DETAILS": "View Details",
     "ONE_TIME_SESSION": "One-time session",
     "PASSCODE": "Passcode: {{passcode}}",
-    "BATCHES_AND_CENTERS_LIST": "Batches & Centers"
+    "BATCHES_AND_CENTERS_LIST": "Batches & Centers",
+    "SESSION_NUMBER": "Session {{number}}"
   },
   "MANAGE_USERS": {
     "CENTERS_REQUESTED_SUCCESSFULLY": "Center requested successfully",
