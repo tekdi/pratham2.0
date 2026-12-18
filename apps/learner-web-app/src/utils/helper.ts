@@ -4,6 +4,7 @@ import {
   getHiddenFields,
 } from '@shared-lib-v2/DynamicForm/utils/conditionalVisibility';
 import { clearSecureRefreshToken } from '@shared-lib-v2/utils/secureTokenStorage';
+import { FilterKey } from '@learner/utils/app.constant';
 
 export enum Storage {
   USER_DATA = 'userData',
@@ -353,69 +354,99 @@ export const maskMobileNumber = (mobile: string) => {
     return first + masked + last;
   }
 };
-// Device / UI preferences that belong to the browser, not to a user, so they
-// survive a session reset.
-const DEVICE_PREFERENCE_KEYS = [
-  'preferredLanguage',
-  'mui-mode',
-  'mui-color-scheme-dark',
-  'mui-color-scheme-light',
-  'hasSeenTutorial',
-  'lang',
-  'did',
-  'isAndroidApp',
-  // Kept so logout and registration can send NavaPatham learners back to /navapatham
-  'isForNavaPatham',
-];
-
-// Program context a visitor picks before logging in (program cards, /pragyanpath).
-// The login screen reads it to show that program's SSO options.
-export const PRE_LOGIN_PROGRAM_KEYS = [
-  'uiConfig',
+// localStorage keys that belong to a logged-in user's session. Enrolment and
+// registration keys (enrollTenantId, onboardTenantId, formData, ...), language,
+// theme, device and accessibility keys are deliberately NOT listed, so the flows
+// that depend on them keep working.
+const USER_SESSION_KEYS = [
+  // Auth and identity
+  'token',
+  'refreshToken',
+  'refreshTokenForAndroid',
+  'userId',
+  'userIdName',
+  'firstName',
+  'lastName',
+  'name',
+  'usermobile',
+  'userfullname',
+  // Tenant, role and program
+  'tenantId',
+  'tenantName',
+  'roleId',
+  'roleName',
+  'templtateId',
+  'channelId',
+  'collectionFramework',
   'userProgram',
   'userProgramTenantId',
+  'uiConfig',
+  'landingPage',
+  // Academic year and registration test
+  'academicYearId',
+  'cohortAssignedToAnyAcademicYearId',
+  'registerationTestGiven',
+  'registerationTestQuestionSetIdentifier',
+  // Profile values
+  'isVolunteer',
+  'preferred_language',
+  'stateId',
+  'stateName',
+  'mfe_state',
+  'mfe_district',
+  'mfe_block',
+  'mfe_villageId',
+  // Content filters
+  FilterKey.GROUP_MEMBERSHIP,
+  FilterKey.JOB_FAMILY,
+  FilterKey.PSU,
+  'learnerCourseFilters',
 ];
 
 /**
- * Wipe every trace of the previous user's session before a new one starts
- * (or on logout): localStorage except device preferences, the encrypted
- * refresh token and the token cookie. Without this, a user who logs in on a
- * browser where someone else never logged out inherits their channelId,
- * collectionFramework, roleId and so on.
- *
- * @param carryOverKeys extra keys to keep, e.g. PRE_LOGIN_PROGRAM_KEYS on the login page
+ * Removes only the previous user's session values, so a user who opens the app
+ * on a browser where someone else never logged out does not inherit their
+ * channelId, collectionFramework, tenant, role and so on.
  */
-export const resetUserSession = (carryOverKeys: string[] = []) => {
+export const clearUserSessionStorage = () => {
   if (typeof window === 'undefined' || !window.localStorage) return;
-
-  const keysToKeep = [...DEVICE_PREFERENCE_KEYS, ...carryOverKeys];
-  const valuesToKeep: Record<string, string> = {};
-  keysToKeep.forEach((key) => {
-    const value = localStorage.getItem(key);
-    if (value !== null) valuesToKeep[key] = value;
-  });
-
-  localStorage.clear();
-
-  Object.entries(valuesToKeep).forEach(([key, value]) => {
-    localStorage.setItem(key, value);
-  });
-
-  // localStorage.clear() already drops the secure_rt ciphertext; this also
-  // drops the legacy plain-text key, so the intent is explicit.
+  USER_SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
   clearSecureRefreshToken();
   document.cookie = 'token=; path=/; max-age=0; secure; SameSite=Strict';
 };
 
-/** Write a value, or remove the key when the value is missing, so a previous user's value never stays behind. */
-export const setOrRemoveItem = (key: string, value: unknown) => {
-  if (value === undefined || value === null || value === '') {
-    localStorage.removeItem(key);
-  } else {
-    localStorage.setItem(key, String(value));
-  }
-};
+export const preserveLocalStorage = () => {
+  const keysToKeep = [
+    'preferredLanguage',
+    'mui-mode',
+    'mui-color-scheme-dark',
+    'mui-color-scheme-light',
+    'hasSeenTutorial',
+    'lang',
+    'uiConfig',
+    'userProgram',
+    'userProgramTenantId',
+    // Kept so logout can send NavaPatham learners back to /navapatham
+    'isForNavaPatham'
+  ];
 
+  const valuesToKeep: { [key: string]: any } = {};
+
+  keysToKeep.forEach((key: string) => {
+    const value = localStorage.getItem(key);
+    if (value !== null) {
+      valuesToKeep[key] = value;
+    }
+  });
+
+  localStorage.clear();
+
+  keysToKeep.forEach((key: string) => {
+    if (valuesToKeep[key] !== undefined) {
+      localStorage.setItem(key, valuesToKeep[key]);
+    }
+  });
+};
 export const isUnderEighteen = (dobString: any): boolean => {
   if (!dobString) return false;
 
