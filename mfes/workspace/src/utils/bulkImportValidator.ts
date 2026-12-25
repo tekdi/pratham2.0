@@ -568,9 +568,11 @@ const validateExistingMappings = (
         errors.push(err('ExistingContentMapping', rowNum, 'Course Temp ID',
           `Course "${row.courseTempId}" not found in the Courses sheet`));
       }
-      if (!row.unitName) {
-        errors.push(err('ExistingContentMapping', rowNum, 'Unit Name',
-          '"Unit Name" is required when "Course Temp ID" is filled'));
+      // The unit now comes from "Unit Level 1" (legacy "Unit Name" is parsed
+      // into the same field); getUnitPath also covers older workbooks.
+      if (getUnitPath(row).length === 0) {
+        errors.push(err('ExistingContentMapping', rowNum, 'Unit Level 1',
+          '"Unit Level 1" is required when "Course Temp ID" is filled'));
       }
       if (row.sequence !== undefined && (isNaN(Number(row.sequence)) || Number(row.sequence) < 1)) {
         errors.push(err('ExistingContentMapping', rowNum, 'Sequence',
