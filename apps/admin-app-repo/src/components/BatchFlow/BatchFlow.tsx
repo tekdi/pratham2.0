@@ -1,5 +1,6 @@
 // @ts-nocheck
 import React, { useEffect, useState } from 'react';
+import dayjs from 'dayjs';
 import DynamicForm from '@/components/DynamicForm/DynamicForm';
 import Loader from '@/components/Loader';
 import { useTranslation } from 'react-i18next';
@@ -566,6 +567,14 @@ const BatchFlow: React.FC<BatchFlowProps> = ({
     }
   };
 
+  // Dates are stored as YYYY-MM-DD; show them as DD-MM-YYYY like the form.
+  const formatBatchDate = (row: any, label: string) => {
+    const value = row.customFields?.find((f: any) => f.label === label)
+      ?.selectedValues?.[0];
+    const date = dayjs(value?.value ?? value);
+    return value && date.isValid() ? date.format('DD-MM-YYYY') : '-';
+  };
+
   const columns = [
     {
       key: 'name',
@@ -620,16 +629,12 @@ const BatchFlow: React.FC<BatchFlowProps> = ({
           {
             key: 'startdate',
             label: 'Start Date',
-            render: (row) =>
-              row.customFields.find((field) => field.label === 'START_DATE')
-                ?.selectedValues?.[0] || '-',
+            render: (row) => formatBatchDate(row, 'START_DATE'),
           },
           {
             key: 'enddate',
             label: 'End Date',
-            render: (row) =>
-              row.customFields.find((field) => field.label === 'END_DATE')
-                ?.selectedValues?.[0] || '-',
+            render: (row) => formatBatchDate(row, 'END_DATE'),
           },
         ]
       : [
