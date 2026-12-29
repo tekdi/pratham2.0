@@ -34,6 +34,12 @@ import { getLocalStoredUserId } from '../../../../services/LocalStorageService';
 import useTenantConfig from '../../../../hooks/useTenantConfig';
 import WorkspaceHeader from '../../../../components/WorkspaceHeader';
 import { isSecondChanceTenant } from '../../../../utils/app.constant';
+import {
+  isNewEditorEnabled,
+  NEW_EDITOR_CHANGE_EVENT,
+  NEW_EDITOR_PATH,
+} from '../../../../utils/newEditor';
+import NoteAddOutlinedIcon from '@mui/icons-material/NoteAddOutlined';
 
 const CreatePage = () => {
   const tenantConfig = useTenantConfig();
@@ -41,6 +47,7 @@ const CreatePage = () => {
   const [selectedKey, setSelectedKey] = useState('create');
   const [showHeader, setShowHeader] = useState<boolean | null>(null);
   const [isSCP, setIsSCP] = useState<boolean>(false);
+  const [newEditor, setNewEditor] = useState<boolean>(false);
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [modalType, setModalType] = useState<'course' | 'questionSet' | null>(
@@ -67,6 +74,18 @@ const CreatePage = () => {
       document.cookie = `authToken=${token}; path=/; secure; SameSite=Strict`;
       document.cookie = `userId=${userId}; path=/; secure; SameSite=Strict`;
     }
+  }, []);
+
+  // Follow the "New editor" switch (rendered by WorkspaceText).
+  useEffect(() => {
+    const sync = () => setNewEditor(isNewEditorEnabled());
+    sync();
+    window.addEventListener(NEW_EDITOR_CHANGE_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(NEW_EDITOR_CHANGE_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   const handleOpenModal = (type: 'course' | 'questionSet') => {
@@ -143,6 +162,20 @@ const CreatePage = () => {
   };
 
   const cardData = [
+    ...(newEditor
+      ? [
+          {
+            title: 'Content Create',
+            description:
+              'New editor: upload a file or YouTube link of any size, preview it and fill in details',
+            icon: <NoteAddOutlinedIcon fontSize="large" />,
+            onClick: () => {
+              sessionStorage.setItem('previousPage', window.location.href);
+              router.push(NEW_EDITOR_PATH);
+            },
+          },
+        ]
+      : []),
     {
       title: 'New Question Set',
       description: 'Create assessments, question banks, quizzes, etc.',
@@ -155,6 +188,10 @@ const CreatePage = () => {
       icon: <SchoolOutlinedIcon fontSize="large" />,
       onClick: () => handleOpenModal('course'),
     },
+    // With the new editor on, "Content Create" replaces the old upload editor cards.
+    ...(newEditor
+      ? []
+      : [
     {
       title: 'New Content',
       description: 'Create new documents, PDF, video, QML, HTML, etc.',
@@ -176,6 +213,7 @@ const CreatePage = () => {
         }); // Removed an extra comma
       },
     },
+        ]),
     {
       title: 'Manage Course Shell',
       description: 'Create and manage course shells',

@@ -14,6 +14,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import ImageIcon from "@mui/icons-material/Image";
 import { Status } from "@/utils/app.constant";
 import { MIME_TYPE } from "@workspace/utils/app.config";
+import { contentEditorRoute } from "@workspace/utils/newEditor";
 import router from "next/router";
 import { deleteContent } from "@workspace/services/ContentService";
 
@@ -61,7 +62,7 @@ const CourseCard: React.FC<ContentCardProps> = ({
       mode !== "review"
     ) {
       sessionStorage.setItem("previousPage", window.location.href);
-      router.push({ pathname: `/upload-editor`, query: { identifier } });
+      router.push(contentEditorRoute({ identifier }));
     } else if (
       mimeType &&
       MIME_TYPE.COURSE_MIME_TYPE.includes(mimeType) &&

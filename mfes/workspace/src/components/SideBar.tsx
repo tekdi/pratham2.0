@@ -28,6 +28,7 @@ import { Role } from '@workspace/utils/app.constant';
 import { getLocalStoredUserRole } from '@workspace/services/LocalStorageService';
 import { TENANT_DATA, isSecondChanceTenant } from '@workspace/utils/app.constant';
 import TenantService from '@workspace/services/TenantService';
+import NewEditorToggle from './NewEditorToggle';
 const route = process.env.NEXT_PUBLIC_WORKSPACE_ROUTES;
 import aiAssessment from '../assets/images/assessment.svg';
 
@@ -249,6 +250,7 @@ const Sidebar: React.FC<SidebarProps> = ({ selectedKey, onSelect }) => {
           </IconButton>
         )}
       </Box>
+      <NewEditorToggle />
       <List>
         {menuItems.map((item) => (
           <ListItemButton
