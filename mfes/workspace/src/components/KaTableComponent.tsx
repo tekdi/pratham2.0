@@ -16,6 +16,7 @@ import 'ka-table/style.css';
 import DeleteIcon from '@mui/icons-material/Delete';
 import router from 'next/router';
 import { MIME_TYPE } from '../utils/app.config';
+import { contentEditorRoute } from '../utils/newEditor';
 import Image from 'next/image';
 import ActionIcon from './ActionIcon';
 import { Padding } from '@mui/icons-material';
@@ -106,7 +107,7 @@ const KaTableComponent: React.FC<CustomTableProps> = ({
           content?.mimeType &&
           MIME_TYPE.GENERIC_MIME_TYPE.includes(content?.mimeType)
         ) {
-          router.push({ pathname: `/upload-editor`, query: { identifier } });
+          router.push(contentEditorRoute({ identifier }));
         } else if (
           content?.mimeType &&
           MIME_TYPE.COLLECTION_MIME_TYPE.includes(content?.mimeType)
@@ -208,9 +209,9 @@ const KaTableComponent: React.FC<CustomTableProps> = ({
         router.push({ pathname: `/workspace/content/review`, query: { identifier, returnPage: currentPage } });
       } else {
         if (tableTitle === 'all-content') {
-          router.push({ pathname: `/upload-editor`, query: { identifier, isAllContents: true } });
+          router.push(contentEditorRoute({ identifier, isAllContents: true }));
         } else {
-          router.push({ pathname: `/upload-editor`, query: { identifier } });
+          router.push(contentEditorRoute({ identifier }));
         }
       }
     } else if (

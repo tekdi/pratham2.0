@@ -8,6 +8,7 @@ import NewPagination from '@shared-lib-v2/lib/NewPagination/NewPagination';
 import { LIMIT } from '@workspace/utils/app.constant';
 import { useRouter } from 'next/router';
 import { MIME_TYPE } from '@workspace/utils/app.config';
+import { contentEditorRoute } from '@workspace/utils/newEditor';
 import WorkspaceText from '@workspace/components/WorkspaceText';
 import { DataType } from 'ka-table/enums';
 import KaTableComponent from '@workspace/components/KaTableComponent';
@@ -203,7 +204,7 @@ const PublishPage = () => {
       MIME_TYPE.GENERIC_MIME_TYPE.includes(content?.mimeType)
     ) {
       sessionStorage.setItem('previousPage', window.location.href);
-      router.push({ pathname: `/upload-editor`, query: { identifier } });
+      router.push(contentEditorRoute({ identifier }));
     } else if (
       content?.mimeType &&
       MIME_TYPE.COLLECTION_MIME_TYPE.includes(content?.mimeType)
