@@ -54,6 +54,18 @@ import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 
+// CSV shows Prepare/Learn/Practice; backend stores the old values
+const CSV_TYPE_TO_STORED: Record<string, string> = {
+  prepare: 'prerequisite',
+  learn: 'during',
+  practice: 'postrequisite',
+};
+const STORED_TYPE_TO_CSV: Record<string, string> = {
+  prerequisite: 'Prepare',
+  during: 'Learn',
+  postrequisite: 'Practice',
+};
+
 const ImportCsv = () => {
   const { ConfirmationDialog, openConfirmation } = useConfirmationDialog();
   const { CustomSnackbar, showSnackbar } = useCustomSnackbar();
@@ -285,7 +297,8 @@ const ImportCsv = () => {
         task.learningResources.forEach((lr: any, index: number) => {
           const num = index + 1;
           row[`learningResources${num}-name`] = lr.name || '';
-          row[`learningResources${num}-type`] = lr.type || '';
+          row[`learningResources${num}-type`] =
+            STORED_TYPE_TO_CSV[lr.type] ?? (lr.type || '');
           row[`learningResources${num}-id`] = lr.id || '';
         });
       }
@@ -346,6 +359,12 @@ const ImportCsv = () => {
               if (newItem.parentTaskId) {
                 newItem.parentTaskId = `${newItem.parentTaskId}${timestamp}`;
               }
+              Object.keys(newItem).forEach((key) => {
+                if (/^learningResources\d+-type$/.test(key.trim())) {
+                  const type = String(newItem[key] ?? '').trim().toLowerCase();
+                  newItem[key] = CSV_TYPE_TO_STORED[type] ?? newItem[key];
+                }
+              });
 
               return newItem;
             });
