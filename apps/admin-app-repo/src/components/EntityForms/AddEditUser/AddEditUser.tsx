@@ -226,6 +226,9 @@ const AddEditUser = ({
 
   const FormSubmitFunction = async (formData: any, payload: any) => {
     setPrefilledFormData(formData);
+    if (type === 'centers' && payload?.name) {
+      payload.name = payload.name.trim();
+    }
     console.log(formData, 'formdata');
     console.log('########## debug username', payload);
     console.log('########## debug formdata', formData);

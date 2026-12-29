@@ -165,6 +165,13 @@ const Centers = () => {
         alterSchema.properties.grade.maxSelection = 1000;
       }
 
+      // Name needs at least one letter or digit; keeps any pattern from the form API
+      if (alterSchema?.properties?.name) {
+        const namePattern = alterSchema.properties.name.pattern || '';
+        alterSchema.properties.name.pattern =
+          '^(?=.*[^\\s!-/:-@\\[-`{-~])' + namePattern;
+      }
+
       // Uncomment for remote center changes
       // if (alterSchema?.properties?.center_type?.enum?.includes('regular')) {
       //   alterSchema.properties.center_type.default = 'regular';
