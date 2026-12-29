@@ -91,6 +91,10 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
   const themeColorLight = 'rgba(253, 190, 22, 0.1)'; // 10% opacity
   const themeColorLighter = 'rgba(253, 190, 22, 0.05)'; // 5% opacity
   const __villagesLoadSeqRef = React.useRef(0);
+  // Preselect existing villages only once per center, so unticked villages stay unticked
+  const hasPreselectedRef = React.useRef(false);
+  // Only the newest center search may update the center dropdown
+  const centersLoadSeqRef = React.useRef(0);
 
   // Local state management for geography filters and center selection
   const [selectedState, setSelectedState] = useState<string>('');      // Selected state ID
@@ -354,7 +358,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
         isForReassign &&
         Object.keys(villagesData).length > 0 &&
         selectedCenter === propCenterId &&
-        selectedVillages.size === 0
+        !hasPreselectedRef.current
       ) {
         const existingVillageIdSet = new Set<string>();
 
@@ -376,6 +380,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
           });
         });
         if (villagesToSelect.size > 0) {
+          hasPreselectedRef.current = true;
           setSelectedVillages(villagesToSelect);
         }
       }
@@ -386,7 +391,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
     } finally {
       setLoadingStates((prev) => ({ ...prev, villages: false }));
     }
-  }, [selectedCenter, catchmentBlocks, isForReassign, villageIdToSelect, selectedVillages, propCenterId]);
+  }, [selectedCenter, catchmentBlocks, isForReassign, villageIdToSelect, propCenterId]);
 
   // Load villages when catchment blocks are available
   useEffect(() => {
@@ -606,17 +611,14 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
   // They are NOT initialized from CATCHMENT_AREA - user selects them normally
   // Only the center dropdown is pre-filled with propCenterId
 
+  // For non-central admin, always use stateId from localStorage
+  // For central admin, use selectedState
+  const districtStateId = !isCentralAdmin && stateId ? stateId : selectedState;
+
   // Load district options when state changes
   useEffect(() => {
     const loadDistrictOptions = async () => {
-      // For non-central admin, always use stateId from localStorage
-      // For central admin, use selectedState
-      const controllingField =
-        !isCentralAdmin && stateId
-          ? [stateId]
-          : selectedState
-          ? [selectedState]
-          : [];
+      const controllingField = districtStateId ? [districtStateId] : [];
 
       if (controllingField.length === 0) {
         setDistrictOptions([]);
@@ -648,7 +650,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
       }
     };
     loadDistrictOptions();
-  }, [selectedState, stateId, isCentralAdmin]);
+  }, [districtStateId]);
 
   // Load block options when district changes
   useEffect(() => {
@@ -687,6 +689,8 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
 
   // Load centers when state/district/block changes
   const loadCenters = useCallback(async () => {
+    const seq = ++centersLoadSeqRef.current;
+    const isLatest = () => seq === centersLoadSeqRef.current;
     setLoadingStates((prev) => ({ ...prev, centers: true }));
     try {
       const tenantId = localStorage.getItem('tenantId') || '';
@@ -818,14 +822,13 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
             })
             .filter((item: any) => item !== null) || [];
 
-        setCenterOptions(centers);
+        // Fixed-state users: their state's center list may already be loading, so still preselect
+        if (!isLatest() && isCentralAdmin) return;
+        if (isLatest()) setCenterOptions(centers);
 
         // Pre-select center if propCenterId is provided
-        if (propCenterId && centers.length > 0) {
-          const centerExists = centers.some((c) => c.id === propCenterId);
-          if (centerExists && !selectedCenter) {
-            setSelectedCenter(propCenterId);
-          }
+        if (centers.some((c) => c.id === propCenterId)) {
+          setSelectedCenter((prev) => prev || propCenterId);
         }
         return;
       }
@@ -919,14 +922,14 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
           })
           .filter((item: any) => item !== null) || [];
 
-      setCenterOptions(centers);
+      if (isLatest()) setCenterOptions(centers);
     } catch (error) {
       console.error('Error loading centers:', error);
-      setCenterOptions([]);
+      if (isLatest()) setCenterOptions([]);
     } finally {
-      setLoadingStates((prev) => ({ ...prev, centers: false }));
+      if (isLatest()) setLoadingStates((prev) => ({ ...prev, centers: false }));
     }
-  }, [selectedState, selectedDistrict, selectedBlock, isForReassign, isForLmp, propCenterId, propCenterIds, selectedCenter]);
+  }, [selectedState, selectedDistrict, selectedBlock, isForReassign, isForLmp, propCenterId, propCenterIds]);
 
   // Load centers whenever state/district/block changes
   useEffect(() => {
@@ -945,6 +948,20 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
     // Clear previous center's catchment while loading, but keep centerId so extract logic can't accidentally use stale data
     setReassignCenterCatchmentArea({ centerId: selectedCenter, selectedValues: null });
     setSelectedVillages(new Set()); // Clear village selection when center changes so new center's list is fresh
+    hasPreselectedRef.current = false;
+
+    // The center list already includes the catchment area; call the API only if it is missing
+    const loadedCatchmentArea = centerOptions
+      .find((c) => c.id === selectedCenter)
+      ?.customFields?.find((field: any) => field.label === 'CATCHMENT_AREA')?.selectedValues;
+    if (Array.isArray(loadedCatchmentArea) && loadedCatchmentArea.length > 0) {
+      setReassignCenterCatchmentArea({
+        centerId: selectedCenter,
+        selectedValues: loadedCatchmentArea,
+      });
+      return;
+    }
+
     let isMounted = true;
     const centerIdToFetch = selectedCenter;
 
@@ -1108,6 +1125,12 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
     };
   }, [isForRestore, selectedCenter, centerOptions]);
 
+  // Keep the same array when the blocks have not changed, so villages are not reloaded
+  const updateCatchmentBlocks = (blocks: typeof catchmentBlocks) => {
+    const idsOf = (list: typeof catchmentBlocks) => list.map((b) => String(b.id)).join(',');
+    setCatchmentBlocks((prev) => (idsOf(prev) === idsOf(blocks) ? prev : blocks));
+  };
+
   // Extract catchment blocks from selected center's CATCHMENT_AREA or fetched CATCHMENT_AREA (in reassign mode)
   useEffect(() => {
     // Priority 0: In restore mode, prefer fetched CATCHMENT_AREA for the currently selected center
@@ -1152,7 +1175,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
         }
       });
 
-      setCatchmentBlocks(extractedBlocks);
+      updateCatchmentBlocks(extractedBlocks);
       return;
     }
 
@@ -1203,7 +1226,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
         });
       }
 
-      setCatchmentBlocks(extractedBlocks);
+      updateCatchmentBlocks(extractedBlocks);
       return;
     }
 
@@ -1271,7 +1294,7 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
       }
     });
 
-      setCatchmentBlocks(extractedBlocks);
+      updateCatchmentBlocks(extractedBlocks);
   }, [
     selectedCenter,
     centerOptions,
@@ -1374,6 +1397,10 @@ const WorkingVillageAssignmentWidget: React.FC<WorkingVillageAssignmentWidgetPro
     setVillagesByBlock({});
     setVillagesDisplayLimit({});
     setVillageSearchKeyword(''); // Clear search keyword
+    // No filter was set, so nothing else will reload the mentor's current center
+    if (isForReassign && propCenterId && !selectedState && !selectedDistrict && !selectedBlock) {
+      loadCenters();
+    }
   };
 
   // Handler for Confirm Assignment button
