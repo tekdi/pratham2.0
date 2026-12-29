@@ -32,6 +32,18 @@ import {
   MAX_UNIT_DEPTH,
 } from './frameworkConfig';
 import { extractDriveFileId } from '../services/BulkImportService';
+import { isDynamicImportFramework } from './dynamicImport/dynamicImportConfig';
+import { getDynamicColumns } from './dynamicImport/dynamicProfile';
+import { validateDynamicImport } from './dynamicImport/dynamicValidator';
+
+type SheetColumns = { qsColumns: ColumnDef[]; courseColumns: ColumnDef[] };
+
+// Dynamic programs build their QS/Course columns from the profile; POS and SCP
+// resolve exactly as before.
+const columnsFor = (data: ParsedImportData, fw: FrameworkId): SheetColumns =>
+  isDynamicImportFramework(fw)
+    ? getDynamicColumns(data.dynamicProfile)
+    : getFrameworkColumns(fw as 'pos-framework' | 'scp-framework');
 
 // ─── Constants ────────────────────────────────────────────────
 
@@ -241,10 +253,10 @@ const validateContents = (
 
 const validateQuestionSets = (
   questionSets: QuestionSetRow[],
-  fw: FrameworkId,
+  sheetColumns: SheetColumns,
   errors: ValidationError[]
 ) => {
-  const cols = getFrameworkColumns(fw).qsColumns;
+  const cols = sheetColumns.qsColumns;
   const requiredCols = cols.filter((c) => c.required).map((c) => ({
     apiField: c.apiField,
     header: c.header,
@@ -401,10 +413,10 @@ const validateQuestions = (
 
 const validateCourses = (
   courses: CourseRow[],
-  fw: FrameworkId,
+  sheetColumns: SheetColumns,
   errors: ValidationError[]
 ) => {
-  const cols = getFrameworkColumns(fw).courseColumns;
+  const cols = sheetColumns.courseColumns;
   const requiredCols = cols.filter((c) => c.required).map((c) => ({
     apiField: c.apiField,
     header: c.header,
@@ -556,9 +568,11 @@ const validateExistingMappings = (
         errors.push(err('ExistingContentMapping', rowNum, 'Course Temp ID',
           `Course "${row.courseTempId}" not found in the Courses sheet`));
       }
-      if (!row.unitName) {
-        errors.push(err('ExistingContentMapping', rowNum, 'Unit Name',
-          '"Unit Name" is required when "Course Temp ID" is filled'));
+      // The unit now comes from "Unit Level 1" (legacy "Unit Name" is parsed
+      // into the same field); getUnitPath also covers older workbooks.
+      if (getUnitPath(row).length === 0) {
+        errors.push(err('ExistingContentMapping', rowNum, 'Unit Level 1',
+          '"Unit Level 1" is required when "Course Temp ID" is filled'));
       }
       if (row.sequence !== undefined && (isNaN(Number(row.sequence)) || Number(row.sequence) < 1)) {
         errors.push(err('ExistingContentMapping', rowNum, 'Sequence',
@@ -585,9 +599,10 @@ export const validateImportData = (data: ParsedImportData): ValidationResult => 
   }
 
   validateContents(data.contents, fw, errors);
-  validateQuestionSets(data.questionSets, fw, errors);
+  const sheetColumns = columnsFor(data, fw);
+  validateQuestionSets(data.questionSets, sheetColumns, errors);
   validateQuestions(data.questions, data.questionSets, data.existingMappings, errors);
-  validateCourses(data.courses, fw, errors);
+  validateCourses(data.courses, sheetColumns, errors);
   validateCourseMappings(
     data.courseChildMappings,
     data.courses,
@@ -597,6 +612,8 @@ export const validateImportData = (data: ParsedImportData): ValidationResult => 
     errors
   );
   validateExistingMappings(data.existingMappings, data.courses, errors);
+  // No-op unless the workbook or the tenant is a dynamic (opted-in) program
+  validateDynamicImport(data, errors);
 
   const hardErrors = errors.filter((e) => e.severity === 'error');
   const warnings   = errors.filter((e) => e.severity === 'warning');
