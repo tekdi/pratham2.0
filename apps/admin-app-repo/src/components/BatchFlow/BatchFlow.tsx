@@ -89,6 +89,7 @@ const BatchFlow: React.FC<BatchFlowProps> = ({
   const [response, setResponse] = useState(null);
   const [currentPage, setCurrentPage] = useState(0);
   const [openModal, setOpenModal] = React.useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
   const [editableUserId, setEditableUserId] = useState('');
   const [cohortId, setCohortId] = useState('');
@@ -905,8 +906,10 @@ const BatchFlow: React.FC<BatchFlowProps> = ({
           primaryText={isEdit ? t('Update') : t('Create')}
           id="dynamic-form-id"
           modalTitle={isEdit ? t('BATCH.UPDATE_BATCH') : t('BATCH.NEW_BATCH')}
+          isSubmitting={isSubmitting}
         >
           <AddEditUser
+            onSubmittingChange={setIsSubmitting}
             SuccessCallback={() => {
               // reset filters and reload
               const reloadPrefill = initialParentId
